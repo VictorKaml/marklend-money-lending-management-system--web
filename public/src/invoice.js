@@ -14,6 +14,7 @@ function companyInfo(){
 async function invoiceData(id){
   const [loan,sch]=await Promise.all([getLoan(id,true),state.sb.rpc('loan_schedule',{p_loan_id:id})]);
   if(!loan)throw new Error('Loan not found');
+  const ex=(await safeQ('loan_extensions',{filters:[['loan_id','eq',id]],order:[['created_at',false]],from:0,to:0})).data?.[0]||null;
   let borrower=null;
   if(isStaff())borrower=(await safeQ('borrower_summary',{filters:[['id','eq',loan.borrower_id]],from:0,to:0})).data[0]||null;
   // Invoice only the unpaid balance. Extensions preserve paid amounts in historical
@@ -23,7 +24,7 @@ async function invoiceData(id){
     interest_due_minor:Math.max(0,Number(r.interest_due_minor||0)-Number(r.interest_paid_minor||0)),
     fee_due_minor:Math.max(0,Number(r.fee_due_minor||0)-Number(r.fee_paid_minor||0))
   })).filter(r=>Number(r.principal_due_minor)+Number(r.interest_due_minor)+Number(r.fee_due_minor)>0);
-  return{loan,borrower,schedule};
+  return{loan,borrower,extension:ex,schedule};
 }
 function invoiceTotals(d){
   const sum=f=>d.schedule.reduce((a,r)=>a+Number(r[f]||0),0);
@@ -52,7 +53,7 @@ table{border-collapse:collapse;width:100%}th{background:#f2f4f7;text-align:left;
 <div class="head"><div class="brand">${logo?`<img src="${logo}" alt="Logo">`:''}<div><h1>${esc(co.name)}</h1><p>${lines([co.address,co.phone,co.email])}</p></div></div>
 <div class="inv"><h2>INVOICE</h2><p><b>${esc(invoiceNo(L))}</b></p><p>Issued ${esc(issued)}</p><p>Loan ${esc(L.loan_number)}</p>${L.branch_name?`<p>Branch: ${esc(L.branch_name)}</p>`:''}<p>Status: ${esc(L.status)}</p></div></div>
 <div class="grid"><div class="box"><h3>Billed to</h3><b style="font-size:13px">${esc(L.borrower_name||B?.full_name||'')}</b><p style="margin:4px 0 0;color:#475467">${lines([B?.business_name,B?.phone,B?.email])}</p></div>
-<div class="box"><h3>Loan summary</h3><div class="kv"><span>Outstanding principal</span><b>${m(t.principal)}</b><span>Interest</span><b>${esc((Number(L.interest_rate_bps||0)/100).toFixed(2))}% ${L.interest_type==='declining'?'declining':'fixed'}</b><span>Repayments</span><b>${esc(L.frequency||'')}${d.schedule.length?` · ${d.schedule.length} instalment${d.schedule.length>1?'s':''}`:''}</b><span>Loan period</span><b>${esc(start)} → ${esc(end)}${days?` (${days} days)`:''}</b>${L.collateral_description?`<span>Collateral</span><b>${esc([L.collateral_type,L.collateral_description,L.collateral_reference?`Ref: ${L.collateral_reference}`:''].filter(Boolean).join(' · '))}${L.collateral_value_minor!=null?` · ${m(L.collateral_value_minor)}`:''}</b>`:''}</div></div></div>
+<div class="box"><h3>Loan summary</h3><div class="kv"><span>Outstanding principal</span><b>${m(t.principal)}</b><span>Original loan rate</span><b>${esc((Number(L.interest_rate_bps||0)/100).toFixed(2))}% ${L.interest_type==='declining'?'declining':'fixed'}</b>${d.extension?`<span>Latest extension rate</span><b>${esc((Number(d.extension.extra_interest_bps||0)/100).toFixed(2))}%</b>`:''}<span>Repayments</span><b>${esc(L.frequency||'')}${d.schedule.length?` · ${d.schedule.length} instalment${d.schedule.length>1?'s':''}`:''}</b><span>Loan period</span><b>${esc(start)} → ${esc(end)}${days?` (${days} days)`:''}</b>${L.collateral_description?`<span>Collateral</span><b>${esc([L.collateral_type,L.collateral_description,L.collateral_reference?`Ref: ${L.collateral_reference}`:''].filter(Boolean).join(' · '))}${L.collateral_value_minor!=null?` · ${m(L.collateral_value_minor)}`:''}</b>`:''}</div></div></div>
 <h3 class="t">Repayment schedule</h3>
 <table><thead><tr><th>#</th><th>Due date</th><th class="r">Principal</th><th class="r">Interest</th><th class="r">Fees</th><th class="r">Instalment</th></tr></thead><tbody>${rows||`<tr><td colspan="6">The schedule will be issued separately.</td></tr>`}</tbody></table>
 <div class="tot"><div><span>Principal</span><span>${m(t.principal)}</span></div><div><span>Interest</span><span>${m(t.interest)}</span></div>${t.fees?`<div><span>Fees</span><span>${m(t.fees)}</span></div>`:''}<div class="g"><span>Total payable</span><span>${m(t.total)}</span></div></div>
