@@ -7,7 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "pretest": "npm run build",
+    "test": "node --test",
+    "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -16,9 +18,12 @@
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.7",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "typescript": "^5.8.3"
   }
 }

@@ -1,6 +1,16 @@
+// @ts-check
 /* Supabase REST/auth client */
 
+/** @typedef {Record<string, unknown> & {
+ *   accessToken?: string,
+ *   refreshToken?: string,
+ *   rememberSession?: boolean,
+ *   sessionStartedAt?: string,
+ *   sessionExpiresAt?: string
+ * }} SupaConfig */
+
 class SupaClient {
+ /** @param {string} url @param {string} key @param {SupaConfig} config */
  constructor(url,key,config){this.url=url.replace(/\/$/,"");this.key=key;this.config=config;this.token=config.accessToken||null;}
  headers(){return {apikey:this.key,Authorization:`Bearer ${this.token||this.key}`,"Content-Type":"application/json",Prefer:"return=representation"};}
  async req(path,opts={}){const r=await fetch(this.url+path,{...opts,headers:{...this.headers(),...(opts.headers||{})}});const text=await r.text();let data=null;try{data=text?JSON.parse(text):null}catch{}if(!r.ok)throw new Error(data?.message||data?.error_description||data?.error||text||`HTTP ${r.status}`);return data;}

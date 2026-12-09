@@ -10,8 +10,15 @@
     try { return JSON.parse(localStorage.getItem('marklend-web-config') || '{}'); }
     catch (_) { return {}; }
   };
+  // saveConfig receives the full config snapshot; omitted auth tokens are cleared.
   const write = value => {
-    const next = {...read(), ...(value || {})};
+    const config = value || {};
+    const next = {...read(), ...config};
+    for (const key of ['accessToken', 'refreshToken']) {
+      if (config.rememberSession === false || !Object.prototype.hasOwnProperty.call(config, key)) {
+        delete next[key];
+      }
+    }
     localStorage.setItem('marklend-web-config', JSON.stringify(next));
     return next;
   };
